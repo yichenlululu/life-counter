@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生命計時器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: #0a0a0f;
+    font-family: 'Georgia', serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    position: relative;
+    overflow-x: hidden;
+  }
+  .bg-glow {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(180,120,60,0.08) 0%, transparent 70%);
+    z-index: 0;
+  }
+  .bg-dots {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='30' cy='30' r='0.5' fill='rgba(255,255,255,0.04)'/%3E%3C/svg%3E");
+  }
+  .container { position: relative; z-index: 1; width: 100%; max-width: 680px; }
+  .title-area { text-align: center; margin-bottom: 3rem; }
+  .subtitle { font-size: 0.7rem; letter-spacing: 0.35em; color: #8b6a3e; text-transform: uppercase; margin-bottom: 0.8rem; }
+  h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 400; color: #e8dcc8; line-height: 1.2; letter-spacing: -0.02em; }
+  h1 span { color: #c8a96e; font-style: italic; }
+  .divider { width: 40px; height: 1px; background: #8b6a3e; margin: 1.5rem auto 0; }
+  .input-area { margin-bottom: 3rem; text-align: center; }
+  label { display: block; font-size: 0.75rem; letter-spacing: 0.2em; color: #7a6a55; margin-bottom: 1rem; text-transform: uppercase; }
+  input[type="date"] {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(200,169,110,0.3);
+    border-radius: 2px;
+    padding: 0.9rem 1.5rem;
+    font-size: 1.1rem;
+    color: #e8dcc8;
+    letter-spacing: 0.05em;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.3s;
+    font-family: monospace;
+  }
+  input[type="date"]:focus { border-color: rgba(200,169,110,0.8); }
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.6) sepia(0.5); cursor: pointer; }
+  .results { animation: fadeIn 0.5s ease; }
+  .big-numbers {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1px;
+    background: rgba(200,169,110,0.15); margin-bottom: 2.5rem;
+    border: 1px solid rgba(200,169,110,0.15);
+  }
+  .big-number-box { background: #0a0a0f; padding: 2rem 1.5rem; text-align: center; }
+  .big-num { font-size: clamp(2rem, 6vw, 3.5rem); font-weight: 300; color: #c8a96e; font-family: monospace; letter-spacing: -0.03em; line-height: 1; }
+  .big-num.remaining { color: #8bc4a8; }
+  .big-num.remaining.warning { color: #e07070; }
+  .big-label { font-size: 0.7rem; letter-spacing: 0.2em; color: #7a6a55; margin-top: 0.8rem; text-transform: uppercase; }
+  .life-bar-section { margin-bottom: 2.5rem; }
+  .life-bar-header { display: flex; justify-content: space-between; margin-bottom: 0.6rem; }
+  .bar-label { font-size: 0.65rem; letter-spacing: 0.15em; color: #7a6a55; text-transform: uppercase; }
+  .bar-label.center { color: #c8a96e; }
+  .bar-track { height: 6px; background: rgba(255,255,255,0.06); position: relative; overflow: hidden; }
+  .bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #8b6a3e, #c8a96e); transition: width 1s ease; }
+  .bar-cursor { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; opacity: 0.9; transform: translateX(-1px); }
+  .dot-grid-section { margin-bottom: 2.5rem; }
+  .dot-grid-label { font-size: 0.65rem; letter-spacing: 0.2em; color: #7a6a55; text-transform: uppercase; margin-bottom: 1rem; text-align: center; }
+  .dot-grid { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; }
+  .dot { aspect-ratio: 1; border-radius: 1px; background: rgba(255,255,255,0.05); transition: background 0.3s; }
+  .dot.past { background: rgba(200,169,110,0.5); }
+  .dot.current { background: #c8a96e; }
+  .small-stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+    background: rgba(200,169,110,0.1); border: 1px solid rgba(200,169,110,0.1);
+    margin-bottom: 1.5rem;
+  }
+  .small-stat { background: #0a0a0f; padding: 1.2rem 0.5rem; text-align: center; }
+  .small-num { font-size: 1.4rem; font-weight: 300; color: #e8dcc8; font-family: monospace; }
+  .small-label { font-size: 0.6rem; letter-spacing: 0.15em; color: #7a6a55; margin-top: 0.4rem; text-transform: uppercase; }
+  .footer-note { text-align: center; font-size: 0.7rem; color: #5a4f40; letter-spacing: 0.1em; }
+  .placeholder { text-align: center; padding: 3rem 0; color: #3d3528; font-size: 0.85rem; letter-spacing: 0.1em; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+<div class="bg-dots"></div>
+<div class="container">
+  <div class="title-area">
+    <div class="subtitle">生命計時器</div>
+    <h1>你的人生<br><span>剩餘時光</span></h1>
+    <div class="divider"></div>
+  </div>
+  <div class="input-area">
+    <label>輸入你的生日</label>
+    <input type="date" id="birthday" />
+  </div>
+  <div id="placeholder" class="placeholder">── 請輸入生日以開始計算 ──</div>
+  <div id="results" class="results" style="display:none;">
+    <div class="big-numbers">
+      <div class="big-number-box">
+        <div class="big-num" id="days-lived">0</div>
+        <div class="big-label">已活了幾天</div>
+      </div>
+      <div class="big-number-box">
+        <div class="big-num remaining" id="days-remaining">0</div>
+        <div class="big-label">剩餘天數</div>
+      </div>
+    </div>
+    <div class="life-bar-section">
+      <div class="life-bar-header">
+        <span class="bar-label">誕生</span>
+        <span class="bar-label center" id="percent-label">0% 已過</span>
+        <span class="bar-label">85歲</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" id="bar-fill" style="width:0%"></div>
+        <div class="bar-cursor" id="bar-cursor" style="left:0%"></div>
+      </div>
+    </div>
+    <div class="dot-grid-section">
+      <div class="dot-grid-label">每格代表約 77.6 天 · 共 400 格代表 85 年</div>
+      <div class="dot-grid" id="dot-grid"></div>
+    </div>
+    <div class="small-stats">
+      <div class="small-stat"><div class="small-num" id="weeks-rem">0</div><div class="small-label">剩餘週數</div></div>
+      <div class="small-stat"><div class="small-num" id="months-rem">0</div><div class="small-label">剩餘月數</div></div>
+      <div class="small-stat"><div class="small-num" id="years-rem">0</div><div class="small-label">剩餘年數</div></div>
+    </div>
+    <div class="footer-note" id="footer-note"></div>
+  </div>
+</div>
+<script>
+  const TOTAL = 85 * 365.25;
+  const fmt = n => Math.round(n).toLocaleString('zh-TW');
+
+  function buildDots() {
+    const grid = document.getElementById('dot-grid');
+    grid.innerHTML = '';
+    for (let i = 0; i < 400; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot';
+      d.id = 'dot-' + i;
+      grid.appendChild(d);
+    }
+  }
+
+  function update() {
+    const val = document.getElementById('birthday').value;
+    if (!val) return;
+    const now = new Date();
+    const birth = new Date(val);
+    const diffDays = Math.floor((now - birth) / 86400000);
+    const deathDate = new Date(birth.getTime() + TOTAL * 86400000);
+    const remaining = Math.max(0, Math.floor((deathDate - now) / 86400000));
+    const percent = Math.min(100, (diffDays / TOTAL) * 100);
+    const dots = Math.round((percent / 100) * 400);
+
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('days-lived').textContent = fmt(diffDays);
+    const remEl = document.getElementById('days-remaining');
+    remEl.textContent = fmt(remaining);
+    remEl.className = 'big-num remaining' + (remaining < 3650 ? ' warning' : '');
+    document.getElementById('percent-label').textContent = percent.toFixed(1) + '% 已過';
+    document.getElementById('bar-fill').style.width = percent + '%';
+    document.getElementById('bar-cursor').style.left = percent + '%';
+    document.getElementById('weeks-rem').textContent = fmt(remaining / 7);
+    document.getElementById('months-rem').textContent = fmt(remaining / 30.44);
+    document.getElementById('years-rem').textContent = (remaining / 365.25).toFixed(1);
+    document.getElementById('footer-note').textContent =
+      '* 以 85 歲壽命估算 · 預計終點：' + deathDate.toLocaleDateString('zh-TW', {year:'numeric',month:'long',day:'numeric'});
+
+    for (let i = 0; i < 400; i++) {
+      const dot = document.getElementById('dot-' + i);
+      if (i < dots - 1) dot.className = 'dot past';
+      else if (i === dots - 1) dot.className = 'dot current';
+      else dot.className = 'dot';
+    }
+  }
+
+  buildDots();
+  document.getElementById('birthday').addEventListener('change', update);
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('birthday').setAttribute('max', today);
+  setInterval(() => { if (document.getElementById('birthday').value) update(); }, 1000);
+</script>
+</body>
+</html>
